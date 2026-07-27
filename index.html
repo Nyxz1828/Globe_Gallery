@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#071b2d" />
+  <meta name="description" content="Capture geotagged photo memories and revisit them on an interactive globe." />
+  <title>Atlas Booth — Photos remembered by place</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header" id="top">
+    <a class="brand" href="#top" aria-label="Atlas Booth home">
+      <span class="brand-mark" aria-hidden="true">◎</span>
+      <span>Atlas Booth</span>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">Menu</button>
+    <nav id="mainNav" aria-label="Main navigation">
+      <a href="#booth">Photo booth</a>
+      <a href="#memories">Memories</a>
+      <a href="#globe-section">Globe</a>
+      <button class="nav-cta" data-scroll-to="booth">Capture a moment</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-orb hero-orb-one"></div>
+      <div class="hero-orb hero-orb-two"></div>
+      <div class="hero-copy reveal">
+        <p class="eyebrow">Your life, pinned to the world</p>
+        <h1 id="hero-title">Every photo has<br /><em>a place in time.</em></h1>
+        <p class="hero-lede">Take a picture, remember where it happened, and travel back through your days on an interactive globe.</p>
+        <div class="hero-actions">
+          <button class="button button-primary" data-scroll-to="booth">Open photo booth</button>
+          <button class="button button-ghost" data-scroll-to="globe-section">Explore the globe</button>
+        </div>
+      </div>
+
+      <div class="hero-collage reveal" aria-label="Decorative travel memory cards">
+        <article class="floating-photo photo-a">
+          <div class="sample-art sample-art-one"></div>
+          <div><strong>Tokyo evening</strong><span>35.6762° N</span></div>
+        </article>
+        <article class="floating-photo photo-b">
+          <div class="sample-art sample-art-two"></div>
+          <div><strong>Island morning</strong><span>5.4164° N</span></div>
+        </article>
+        <article class="floating-photo photo-c">
+          <div class="sample-art sample-art-three"></div>
+          <div><strong>Mountain air</strong><span>36.2048° N</span></div>
+        </article>
+        <div class="orbit-line" aria-hidden="true"></div>
+        <div class="orbit-pin" aria-hidden="true">⌖</div>
+      </div>
+
+      <div class="hero-searchbar reveal">
+        <div>
+          <span class="search-label">Memory</span>
+          <strong>Photo + caption</strong>
+        </div>
+        <div>
+          <span class="search-label">When</span>
+          <strong>Saved automatically</strong>
+        </div>
+        <div>
+          <span class="search-label">Where</span>
+          <strong>GPS or manual pin</strong>
+        </div>
+        <button class="button button-accent" data-scroll-to="booth">Start capturing</button>
+      </div>
+    </section>
+
+    <section class="intro section-shell reveal" aria-label="How it works">
+      <div class="section-heading compact">
+        <p class="eyebrow dark">A private travel diary</p>
+        <h2>Three details make a memory vivid.</h2>
+      </div>
+      <div class="feature-grid">
+        <article><span>01</span><h3>Capture</h3><p>Use your camera or import an existing image.</p></article>
+        <article><span>02</span><h3>Remember</h3><p>Store the exact date, coordinates, place name, and caption.</p></article>
+        <article><span>03</span><h3>Revisit</h3><p>Browse by day or select a point on the globe.</p></article>
+      </div>
+    </section>
+
+    <section class="booth-section" id="booth" aria-labelledby="booth-title">
+      <div class="section-shell booth-layout">
+        <div class="section-heading reveal">
+          <p class="eyebrow">Photo booth</p>
+          <h2 id="booth-title">Make a new memory.</h2>
+          <p>Nothing is uploaded by this demo. Photos are stored locally in this browser.</p>
+          <div class="privacy-note"><span aria-hidden="true">◉</span> Camera and GPS need localhost or HTTPS.</div>
+        </div>
+
+        <div class="camera-card reveal">
+          <div class="camera-stage" id="cameraStage">
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <canvas id="captureCanvas" hidden></canvas>
+            <img id="capturePreview" alt="Captured photo preview" hidden />
+            <div class="camera-empty" id="cameraEmpty">
+              <div class="camera-icon" aria-hidden="true">◫</div>
+              <h3>Your camera is off</h3>
+              <p>Start the camera, or import a photo already on your device.</p>
+              <button class="button button-primary" id="startCameraBtn">Start camera</button>
+              <label class="button button-soft" for="fileInput">Import photo</label>
+              <input id="fileInput" type="file" accept="image/*" hidden />
+            </div>
+            <div class="countdown" id="countdown" aria-live="assertive"></div>
+            <div class="flash" id="flash"></div>
+            <div class="camera-badge" id="cameraBadge">Live</div>
+          </div>
+
+          <div class="camera-controls" id="cameraControls" hidden>
+            <button class="icon-button" id="switchCameraBtn" title="Switch camera" aria-label="Switch camera">⇄</button>
+            <button class="shutter" id="captureBtn" aria-label="Take photo"><span></span></button>
+            <button class="icon-button" id="stopCameraBtn" title="Stop camera" aria-label="Stop camera">■</button>
+          </div>
+
+          <form class="memory-form" id="memoryForm">
+            <div class="form-row wide">
+              <label for="captionInput">Caption</label>
+              <input id="captionInput" maxlength="120" placeholder="What made this moment special?" />
+            </div>
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="placeInput">Place name</label>
+                <input id="placeInput" maxlength="80" placeholder="e.g. Koshigaya, Japan" />
+              </div>
+              <div class="form-row">
+                <label for="dateInput">Date & time</label>
+                <input id="dateInput" type="datetime-local" required />
+              </div>
+              <div class="form-row">
+                <label for="latInput">Latitude</label>
+                <input id="latInput" type="number" min="-90" max="90" step="any" placeholder="35.6762" />
+              </div>
+              <div class="form-row">
+                <label for="lngInput">Longitude</label>
+                <input id="lngInput" type="number" min="-180" max="180" step="any" placeholder="139.6503" />
+              </div>
+            </div>
+            <div class="location-status" id="locationStatus">No location selected yet.</div>
+            <div class="form-actions">
+              <button class="button button-soft" type="button" id="locateBtn">Use my current location</button>
+              <button class="button button-ghost-dark" type="button" id="retakeBtn" hidden>Retake</button>
+              <button class="button button-primary" type="submit" id="saveBtn" disabled>Save memory</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="memories-section section-shell" id="memories" aria-labelledby="memories-title">
+      <div class="section-topline reveal">
+        <div class="section-heading compact">
+          <p class="eyebrow dark">Memory timeline</p>
+          <h2 id="memories-title">Your days, in pictures.</h2>
+        </div>
+        <div class="gallery-tools">
+          <label class="search-field">
+            <span aria-hidden="true">⌕</span>
+            <input id="searchInput" type="search" placeholder="Search place or caption" />
+          </label>
+          <select id="sortSelect" aria-label="Sort memories">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="stats-row reveal">
+        <div><strong id="photoCount">0</strong><span>Photos</span></div>
+        <div><strong id="placeCount">0</strong><span>Places</span></div>
+        <div><strong id="dayCount">0</strong><span>Days remembered</span></div>
+      </div>
+
+      <div id="gallery" class="gallery" aria-live="polite"></div>
+      <div class="empty-state" id="emptyState">
+        <div class="empty-globe" aria-hidden="true">◎</div>
+        <h3>Your first memory belongs here.</h3>
+        <p>Take a photo above or add sample memories to see the dated gallery and globe in action.</p>
+        <div class="empty-actions">
+          <button class="button button-primary" data-scroll-to="booth">Take a photo</button>
+          <button class="button button-soft" id="loadDemoBtn">Load sample memories</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="globe-section" id="globe-section" aria-labelledby="globe-title">
+      <div class="globe-copy reveal">
+        <p class="eyebrow">Memory map</p>
+        <h2 id="globe-title">See where your story happened.</h2>
+        <p>Every saved coordinate becomes a glowing point. Select a marker to open the memories from that place.</p>
+        <div class="globe-legend"><span></span> Saved memory location</div>
+      </div>
+      <div class="globe-wrap reveal">
+        <div id="globe" aria-label="Interactive globe showing photo locations"></div>
+        <div class="globe-fallback" id="globeFallback" hidden>
+          <strong>Globe unavailable</strong>
+          <span>Connect to the internet to load the 3D globe library.</span>
+        </div>
+        <div class="globe-hint">Drag to rotate · scroll to zoom · select a point</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand footer-brand" href="#top"><span class="brand-mark">◎</span><span>Atlas Booth</span></a>
+    <p>A local-first photo memory prototype.</p>
+    <div class="footer-actions">
+      <button id="exportBtn">Export backup</button>
+      <label for="importBackupInput">Import backup</label>
+      <input id="importBackupInput" type="file" accept="application/json" hidden />
+      <button id="clearAllBtn">Clear all</button>
+    </div>
+  </footer>
+
+  <dialog class="memory-modal" id="memoryModal">
+    <button class="modal-close" id="modalCloseBtn" aria-label="Close">×</button>
+    <div class="modal-media"><img id="modalImage" alt="Selected memory" /></div>
+    <div class="modal-content">
+      <p class="modal-date" id="modalDate"></p>
+      <h3 id="modalCaption"></h3>
+      <p class="modal-place" id="modalPlace"></p>
+      <p class="modal-coordinates" id="modalCoordinates"></p>
+      <div class="modal-actions">
+        <a class="button button-soft" id="downloadPhotoBtn" download>Download photo</a>
+        <button class="button button-danger" id="deleteMemoryBtn">Delete memory</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/globe.gl@2.41.4/dist/globe.gl.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
