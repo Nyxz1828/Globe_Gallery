@@ -155,7 +155,11 @@ async function resolveImageUrl(pathOrUrl) {
 
   const fallbackPath = await findStoredImagePath(cleanPath);
   if (!fallbackPath || fallbackPath === cleanPath) return signed;
-  return createImageSignedUrl(fallbackPath);
+  const fallbackSigned = await createImageSignedUrl(fallbackPath);
+  if (fallbackSigned.url) return fallbackSigned;
+
+  const publicUrl = client.storage.from(SUPABASE_IMAGE_BUCKET).getPublicUrl(fallbackPath).data?.publicUrl || "";
+  return publicUrl ? { url: publicUrl, error: "" } : fallbackSigned;
 }
 
 async function createImageSignedUrl(path) {
