@@ -6,6 +6,8 @@ function revokeObjectUrls() {
 }
 
 function getObjectUrl(memory) {
+  if (memory.imageUrl) return memory.imageUrl;
+  if (!memory.photo) return "";
   if (!state.objectUrls.has(memory.id)) {
     state.objectUrls.set(memory.id, URL.createObjectURL(memory.photo));
   }

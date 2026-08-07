@@ -34,6 +34,10 @@ function bindEvents() {
   els.exportBtn.addEventListener("click", exportBackup);
   els.importBackupInput.addEventListener("change", (event) => event.target.files?.[0] && importBackup(event.target.files[0]));
   els.clearAllBtn.addEventListener("click", async () => {
+    if (shouldUseSupabase?.()) {
+      showToast("Delete cloud memories one at a time.");
+      return;
+    }
     if (!state.memories.length || !confirm("Delete every saved memory from this browser? This cannot be undone unless you exported a backup.")) return;
     await clearMemories();
     await refreshMemories();

@@ -27,7 +27,7 @@ async function exportBackup() {
   try {
     const data = [];
     for (const memory of state.memories) {
-      data.push({ ...memory, photo: await blobToDataUrl(memory.photo) });
+      data.push({ ...memory, photo: await blobToDataUrl(await getMemoryBlob(memory)) });
     }
     const backup = new Blob([JSON.stringify({ app: "Atlas Booth", version: 1, exportedAt: Date.now(), memories: data }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(backup);
@@ -39,6 +39,14 @@ async function exportBackup() {
   } finally {
     els.exportBtn.disabled = false;
   }
+}
+
+async function getMemoryBlob(memory) {
+  if (memory.photo) return memory.photo;
+  if (!memory.imageUrl) throw new Error("Photo URL is unavailable");
+  const response = await fetch(memory.imageUrl);
+  if (!response.ok) throw new Error("Photo could not be downloaded");
+  return response.blob();
 }
 
 async function importBackup(file) {

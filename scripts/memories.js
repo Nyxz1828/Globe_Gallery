@@ -32,12 +32,12 @@ async function saveCurrentMemory(event) {
     await addMemory(memory);
     resetCapture({ resetForm: true });
     await refreshMemories();
-    showToast("Memory saved to this browser.");
+    showToast(shouldUseSupabase() ? "Memory saved to Supabase." : "Memory saved to this browser.");
     document.querySelector("#memories").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     console.error(error);
     els.saveBtn.disabled = false;
-    showToast("The memory could not be saved. Browser storage may be full.");
+    showToast(error.message || "The memory could not be saved.");
   }
 }
 
@@ -128,7 +128,7 @@ function openMemory(id) {
 
 async function deleteCurrentMemory() {
   if (state.currentModalId == null) return;
-  if (!confirm("Delete this memory from this browser?")) return;
+  if (!confirm(shouldUseSupabase() ? "Delete this memory from Supabase?" : "Delete this memory from this browser?")) return;
   await removeMemory(state.currentModalId);
   state.currentModalId = null;
   els.modal.close();

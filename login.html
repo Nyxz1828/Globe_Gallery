@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#071b2d" />
+  <meta name="description" content="Login to Atlas Booth and save photo memories to Supabase." />
+  <script>
+    window.SUPABASE_CONFIG = {
+      url: "https://klvtiphibxqijvgkeogr.supabase.co",
+      anonKey: "sb_publishable_RGaWIsNG0809JXYDiVLPfQ_HwaLtcco"
+    };
+  </script>
+  <title>Login - Atlas Booth</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-panel" aria-labelledby="loginTitle">
+      <a class="brand login-brand" href="index.html" aria-label="Atlas Booth home">
+        <span class="brand-mark" aria-hidden="true">◎</span>
+        <span>Atlas Booth</span>
+      </a>
+
+      <div class="login-copy">
+        <p class="eyebrow dark">Cloud memories</p>
+        <h1 id="loginTitle">Login</h1>
+        <p>Sign in to save your photos, captions, coordinates, and capture time to Supabase.</p>
+      </div>
+
+      <form class="login-form" id="loginPageForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
+
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password" required />
+
+        <div class="login-actions">
+          <button class="button button-primary" type="submit" id="loginPageSubmit">Sign in</button>
+          <button class="button button-soft" type="button" id="loginPageSignUp">Create account</button>
+        </div>
+      </form>
+
+      <div class="login-divider"><span>or</span></div>
+      <button class="google-button" type="button" id="googleLoginBtn">
+        <span aria-hidden="true">G</span>
+        Continue with Google
+      </button>
+
+      <p class="login-note" id="loginStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="scripts/login-header.js"></script>
+  <script src="scripts/login-page.js"></script>
+</body>
+</html>
