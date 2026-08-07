@@ -115,7 +115,7 @@ function resetCapture({ resetForm = false } = {}) {
   }
 }
 
-function handleImportedPhoto(file) {
+async function handleImportedPhoto(file) {
   if (!file?.type.startsWith("image/")) {
     showToast("Please choose an image file.");
     return;
@@ -123,6 +123,77 @@ function handleImportedPhoto(file) {
   state.capturedBlob = file;
   showCapturedPreview(file);
   stopCamera();
+  await fillPhotoMetadata(file);
+}
+
+async function fillPhotoMetadata(file) {
+  if (typeof exifr !== "object") return;
+
+  try {
+    const metadata = await exifr.parse(file, {
+      gps: true,
+      pick: [
+        "DateTimeOriginal",
+        "CreateDate",
+        "ModifyDate",
+        "latitude",
+        "longitude",
+        "GPSLatitude",
+        "GPSLongitude",
+      ],
+    });
+
+    if (!metadata) return;
+
+    const photoDate = metadata.DateTimeOriginal || metadata.CreateDate || metadata.ModifyDate;
+    if (photoDate instanceof Date && !Number.isNaN(photoDate.getTime())) {
+      els.dateInput.value = localDateTimeValue(photoDate);
+    } else if (file.lastModified) {
+      els.dateInput.value = localDateTimeValue(new Date(file.lastModified));
+    }
+
+    const lat = Number.parseFloat(metadata.latitude ?? metadata.GPSLatitude);
+    const lng = Number.parseFloat(metadata.longitude ?? metadata.GPSLongitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      els.latInput.value = lat.toFixed(6);
+      els.lngInput.value = lng.toFixed(6);
+      updateLocationStatus();
+      await fillPlaceName(lat, lng);
+      showToast("Photo time and location filled from image metadata.");
+    } else if (file.lastModified) {
+      showToast("Photo time filled from the selected file.");
+    }
+  } catch (error) {
+    console.error(error);
+    if (file.lastModified) els.dateInput.value = localDateTimeValue(new Date(file.lastModified));
+  }
+}
+
+async function fillPlaceName(lat, lng) {
+  if (els.placeInput.value.trim()) return;
+
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("lat", String(lat));
+    url.searchParams.set("lon", String(lng));
+    url.searchParams.set("zoom", "14");
+
+    const response = await fetch(url.toString(), {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return;
+
+    const data = await response.json();
+    const address = data.address || {};
+    const locality = address.city || address.town || address.village || address.suburb || address.county;
+    const region = address.state || address.region;
+    const country = address.country;
+    const place = [locality, region, country].filter(Boolean).join(", ");
+    els.placeInput.value = place || data.display_name || "";
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 function getCurrentLocation() {

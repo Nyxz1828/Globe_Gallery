@@ -60,24 +60,29 @@ async function getSupabaseMemories() {
 
   if (error) throw error;
 
-  return Promise.all((data || []).map(async (row) => ({
-    id: row.id,
-    userId: row.user_id,
-    imagePath: row.image,
-    imageUrl: await resolveImageUrl(row.image),
-    caption: row.caption || "",
-    place: row.place_name || "",
-    lat: typeof row.latitude === "number" ? row.latitude : null,
-    lng: typeof row.longitude === "number" ? row.longitude : null,
-    timestamp: new Date(row.captured_at).getTime(),
-    createdAt: new Date(row.created_at).getTime(),
-  })));
+  return Promise.all((data || []).map(async (row) => {
+    const image = await resolveImageUrl(row.image);
+    return {
+      id: row.id,
+      userId: row.user_id,
+      imagePath: row.image,
+      imageUrl: image.url,
+      imageError: image.error,
+      caption: row.caption || "",
+      place: row.place_name || "",
+      lat: typeof row.latitude === "number" ? row.latitude : null,
+      lng: typeof row.longitude === "number" ? row.longitude : null,
+      timestamp: new Date(row.captured_at).getTime(),
+      createdAt: new Date(row.created_at).getTime(),
+    };
+  }));
 }
 
 async function addSupabaseMemory(memory) {
   const client = getSupabaseClient();
-  const user = getCurrentSupabaseUser();
-  const imagePath = `${user.id}/${Date.now()}-${crypto.randomUUID()}.jpg`;
+  const user = await getAuthenticatedSupabaseUser();
+  const imagePath = `${user.id}/${Date.now()}-${crypto.randomUUID()}.${getImageExtension(memory.photo)}`;
+  if (!imagePath.startsWith(`${user.id}/`)) throw new Error("Invalid image upload path.");
 
   const upload = await client.storage
     .from(SUPABASE_IMAGE_BUCKET)
@@ -87,11 +92,12 @@ async function addSupabaseMemory(memory) {
       upsert: false,
     });
 
-  if (upload.error) throw upload.error;
+  if (upload.error) throw new Error(`Storage upload failed: ${upload.error.message}`);
 
+  const storedImagePath = upload.data?.path || imagePath;
   const insert = await client.from("image_table").insert({
     user_id: user.id,
-    image: imagePath,
+    image: storedImagePath,
     caption: memory.caption,
     place_name: memory.place,
     latitude: memory.lat,
@@ -100,29 +106,112 @@ async function addSupabaseMemory(memory) {
   });
 
   if (insert.error) {
-    await client.storage.from(SUPABASE_IMAGE_BUCKET).remove([imagePath]);
-    throw insert.error;
+    await client.storage.from(SUPABASE_IMAGE_BUCKET).remove([storedImagePath]);
+    throw new Error(`Database save failed: ${insert.error.message}`);
   }
+
+  const image = await resolveImageUrl(storedImagePath);
+  if (!image.url) console.warn("Uploaded image could not be verified yet:", image.error);
+}
+
+function getImageExtension(file) {
+  const type = file?.type || "image/jpeg";
+  const extensionByType = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/heic": "heic",
+    "image/heif": "heif",
+  };
+  return extensionByType[type] || "jpg";
 }
 
 async function removeSupabaseMemory(id) {
   const client = getSupabaseClient();
   const memory = state.memories.find((item) => item.id === id);
   const { error } = await client.from("image_table").delete().eq("id", id);
-  if (error) throw error;
+  if (error) throw new Error(`Database delete failed: ${error.message}`);
   if (memory?.imagePath) await client.storage.from(SUPABASE_IMAGE_BUCKET).remove([memory.imagePath]);
 }
 
+async function getAuthenticatedSupabaseUser() {
+  const client = getSupabaseClient();
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) {
+    throw new Error("Please sign in again before saving photos.");
+  }
+  loginHeaderState.user = data.user;
+  return data.user;
+}
+
 async function resolveImageUrl(pathOrUrl) {
-  if (!pathOrUrl || /^https?:|^data:|^blob:/i.test(pathOrUrl)) return pathOrUrl;
+  if (!pathOrUrl) return { url: "", error: "No image path saved" };
+  if (/^https?:|^data:|^blob:/i.test(pathOrUrl)) return { url: pathOrUrl, error: "" };
+  const client = getSupabaseClient();
+  const cleanPath = normalizeStoragePath(pathOrUrl);
+  const signed = await createImageSignedUrl(cleanPath);
+  if (signed.url) return signed;
+
+  const fallbackPath = await findStoredImagePath(cleanPath);
+  if (!fallbackPath || fallbackPath === cleanPath) return signed;
+  return createImageSignedUrl(fallbackPath);
+}
+
+async function createImageSignedUrl(path) {
   const client = getSupabaseClient();
   const { data, error } = await client.storage
     .from(SUPABASE_IMAGE_BUCKET)
-    .createSignedUrl(pathOrUrl, 60 * 60);
+    .createSignedUrl(path, 60 * 60 * 24);
 
+  if (error) {
+    console.error(error);
+    return { url: "", error: error.message || "Storage URL could not be created" };
+  }
+  return { url: data.signedUrl, error: "" };
+}
+
+function normalizeStoragePath(path) {
+  return String(path)
+    .replace(/^\/+/, "")
+    .replace(/^memory-images\/+/, "");
+}
+
+async function findStoredImagePath(path) {
+  const client = getSupabaseClient();
+  const user = getCurrentSupabaseUser?.();
+  const fileName = path.split("/").pop();
+  if (!user?.id || !fileName) return "";
+
+  const { data, error } = await client.storage.from(SUPABASE_IMAGE_BUCKET).list(user.id, {
+    limit: 100,
+    search: fileName,
+  });
   if (error) {
     console.error(error);
     return "";
   }
-  return data.signedUrl;
+
+  const match = data?.find((item) => item.name === fileName);
+  return match ? `${user.id}/${match.name}` : "";
+}
+
+async function findMissingSupabaseImages() {
+  const client = getSupabaseClient();
+  const memories = await getSupabaseMemories();
+  const missing = memories.filter((memory) => !memory.imageUrl);
+  console.table(missing.map((memory) => ({
+    id: memory.id,
+    imagePath: memory.imagePath,
+    error: memory.imageError,
+  })));
+  return missing;
+}
+
+async function refreshMemoryImageUrl(memory) {
+  if (!memory?.imagePath) return "";
+  const image = await resolveImageUrl(memory.imagePath);
+  memory.imageUrl = image.url;
+  memory.imageError = image.error;
+  return memory.imageUrl;
 }

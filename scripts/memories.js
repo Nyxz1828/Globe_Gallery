@@ -73,13 +73,29 @@ function renderGallery() {
       const card = document.createElement("article");
       card.className = "memory-card";
       card.tabIndex = 0;
+      const imageUrl = getObjectUrl(memory);
       card.innerHTML = `
-        <img src="${getObjectUrl(memory)}" alt="${escapeHtml(memoryTitle(memory))}" />
+        <div class="memory-image-frame">
+          ${imageUrl
+            ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(memoryTitle(memory))}" loading="lazy" />`
+            : `<div class="memory-image-missing">${escapeHtml(memory.imageError || "Image unavailable")}</div>`}
+        </div>
         <div class="memory-card-content">
           <time datetime="${new Date(memory.timestamp).toISOString()}">${escapeHtml(formatDate(memory.timestamp, { hour: "numeric", minute: "2-digit" }))}</time>
           <h3>${escapeHtml(memoryTitle(memory))}</h3>
           <p>${escapeHtml(memory.place || coordinatesText(memory) || "No location saved")}</p>
         </div>`;
+      const image = card.querySelector("img");
+      image?.addEventListener("error", async () => {
+        if (!memory.imagePath || image.dataset.retried) {
+          image.replaceWith(createMissingImageElement(memory.imageError || "Image unavailable"));
+          return;
+        }
+        image.dataset.retried = "true";
+        const refreshedUrl = await refreshMemoryImageUrl(memory);
+        if (refreshedUrl) image.src = refreshedUrl;
+        else image.replaceWith(createMissingImageElement(memory.imageError || "Image unavailable"));
+      });
       card.addEventListener("click", () => openMemory(memory.id));
       card.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") openMemory(memory.id);
@@ -116,6 +132,10 @@ function openMemory(id) {
   if (!memory) return;
   state.currentModalId = id;
   const url = getObjectUrl(memory);
+  if (!url) {
+    showToast("Image is unavailable.");
+    return;
+  }
   els.modalImage.src = url;
   els.modalDate.textContent = formatDate(memory.timestamp, { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
   els.modalCaption.textContent = memoryTitle(memory);
@@ -124,6 +144,13 @@ function openMemory(id) {
   els.downloadPhotoBtn.href = url;
   els.downloadPhotoBtn.download = `atlas-memory-${dateKey(memory.timestamp)}-${memory.id}.jpg`;
   els.modal.showModal();
+}
+
+function createMissingImageElement(message = "Image unavailable") {
+  const missing = document.createElement("div");
+  missing.className = "memory-image-missing";
+  missing.textContent = message;
+  return missing;
 }
 
 async function deleteCurrentMemory() {
